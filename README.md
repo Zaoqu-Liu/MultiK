@@ -14,10 +14,11 @@ Single cell RNA-seq analysis tool that objectively selects multiple insightful n
 #install.packages("SigClust")
 ```
 
-```{}
-#install.packages("devtools")
-#library(devtools)
-#install_github("siyao-liu/MultiK")
+```r
+# Install from GitHub
+install.packages("devtools")
+library(devtools)
+install_github("Zaoqu-Liu/MultiK")
 ```
 
 **MultiK( )** is the main function that implements the subsampling and application of the Seurat clustering over multiple resolution parameters. Details about this function can be found in the user manual:
@@ -77,5 +78,13 @@ PlotSigClust(seu, clusters$clusters, pval)
 This software is licensed under MIT License.
 
 
+## Authors
+
+**Original Author**: Siyao Liu (<siyao@email.unc.edu>)
+
+**Optimized Version**: Zaoqu Liu (<liuzaoqu@163.com>, ORCID: 0000-0002-0452-742X)
+
 ## Contact
-If you have any questions, please contact: **Siyao Liu** (<siyao@email.unc.edu>)
+For questions about the original algorithm, please contact: **Siyao Liu** (<siyao@email.unc.edu>)
+
+For questions about the optimized version, please contact: **Zaoqu Liu** (<liuzaoqu@163.com>)
