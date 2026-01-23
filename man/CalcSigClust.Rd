@@ -18,7 +18,8 @@ CalcSigClust(seu, clusters, nsim = 100, nfeatures = 2000, cores = 1)
 \item{cores}{Number of cores for parallel processing. Default is 1}
 }
 \value{
-A symmetric matrix of p-values from pairwise SigClust tests
+A symmetric matrix of p-values from pairwise SigClust tests.
+  Diagonal elements are NA. P-values indicate significance of cluster separation.
 }
 \description{
 Performs statistical significance testing for cluster separability using

@@ -1,0 +1,129 @@
+---
+title: "Introduction to MultiK"
+author: "Zaoqu Liu"
+date: "`r Sys.Date()`"
+output: 
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 3
+vignette: >
+  %\VignetteIndexEntry{Introduction to MultiK}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+## Overview
+
+**MultiK** is a computational framework for objective determination of optimal cluster numbers in single-cell RNA sequencing (scRNA-seq) data. Selecting the appropriate number of clusters (K) is a fundamental challenge in unsupervised clustering analysis, and MultiK addresses this through a rigorous statistical approach.
+
+### The Challenge
+
+In scRNA-seq analysis, researchers often face the question: *"How many distinct cell populations exist in my data?"* Traditional approaches rely on:
+
+- Arbitrary selection based on visualization
+- Rule-of-thumb methods (e.g., elbow method)
+- Biological prior knowledge
+
+These approaches are subjective and may miss important biological structures or over-partition the data.
+
+### The MultiK Solution
+
+MultiK provides an objective, data-driven approach by:
+
+1. **Subsampling-based consensus clustering** to assess clustering stability
+2. **PAC (Proportion of Ambiguous Clustering)** metric to quantify clustering uncertainty
+3. **SigClust statistical testing** to validate cluster separability
+
+## Installation
+
+```{r install, eval=FALSE}
+# From R-universe (recommended)
+install.packages("MultiK", repos = "https://zaoqu-liu.r-universe.dev")
+
+# From GitHub
+remotes::install_github("Zaoqu-Liu/MultiK")
+```
+
+## Quick Start
+
+```{r load}
+library(MultiK)
+library(Seurat)
+
+# Load example data
+data(p3cl)
+p3cl
+```
+
+The `p3cl` dataset contains approximately 2,600 cells from a three cell line mixture, providing a benchmark with known ground truth (K=3).
+
+### Step 1: Run MultiK Algorithm
+
+```{r multik, eval=FALSE}
+# Run with 100 subsampling iterations
+result <- MultiK(p3cl, reps = 100, cores = 4, seed = 42)
+```
+
+### Step 2: Diagnostic Visualization
+
+```{r diag, eval=FALSE}
+# Generate diagnostic plots
+DiagMultiKPlot(result$k, result$consensus)
+```
+
+The diagnostic plots show:
+
+- **Left panel**: Frequency of each K across all clustering runs
+- **Middle panel**: rPAC (relative PAC) scores - lower is better
+- **Right panel**: Trade-off between frequency and stability
+
+### Step 3: Extract Clusters
+
+```{r clusters, eval=FALSE}
+# Get cluster assignments at optimal K
+clusters <- getClusters(p3cl, optK = 3)
+```
+### Step 4: Statistical Validation
+
+```{r sigclust, eval=FALSE}
+# Pairwise SigClust tests
+pval <- CalcSigClust(p3cl, clusters$clusters[, 1], nsim = 100)
+
+# Visualize results
+PlotSigClust(p3cl, clusters$clusters[, 1], pval)
+```
+
+## Key Functions
+
+| Function | Purpose |
+|----------|---------|
+| `MultiK()` | Core consensus clustering algorithm |
+| `DiagMultiKPlot()` | Diagnostic visualization for K selection |
+| `getClusters()` | Extract cluster assignments |
+| `CalcSigClust()` | Statistical significance testing |
+| `PlotSigClust()` | Visualize cluster relationships |
+
+## Author
+
+**Zaoqu Liu**
+
+- Email: liuzaoqu@163.com
+- ORCID: [0000-0002-0452-742X](https://orcid.org/0000-0002-0452-742X)
+- GitHub: [Zaoqu-Liu](https://github.com/Zaoqu-Liu)
+
+## Session Info
+
+```{r session}
+sessionInfo()
+```

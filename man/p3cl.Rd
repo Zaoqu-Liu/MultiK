@@ -11,7 +11,7 @@ A Seurat object with approximately 2,600 cells
 Dong et al. 2019 (PMID: 31925417)
 }
 \usage{
-data(p3cl)
+p3cl
 }
 \description{
 A Seurat object containing single-cell RNA-seq data from a mixture of

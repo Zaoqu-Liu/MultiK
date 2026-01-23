@@ -4,3 +4,6 @@
 ^README\.html$
 ^analysis$
 ^\.github$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$

@@ -3,6 +3,7 @@
 test_that("MultiK runs without error on small data",
 {
   skip_if_not_installed("Seurat")
+  skip_if_not_installed("MultiK")
   skip_on_cran()
   
   # Create minimal test data
@@ -14,7 +15,7 @@ test_that("MultiK runs without error on small data",
   seu <- Seurat::CreateSeuratObject(counts = counts)
   
   # Run with minimal parameters
-  result <- MultiK(seu, 
+  result <- MultiK::MultiK(seu, 
                    resolution = c(0.1, 0.5, 1.0),
                    nPC = 10,
                    reps = 3,
@@ -30,6 +31,7 @@ test_that("MultiK runs without error on small data",
 
 test_that("getClusters returns correct structure", {
   skip_if_not_installed("Seurat")
+  skip_if_not_installed("MultiK")
   skip_on_cran()
   
   set.seed(42)
@@ -39,7 +41,7 @@ test_that("getClusters returns correct structure", {
   
   seu <- Seurat::CreateSeuratObject(counts = counts)
   
-  result <- getClusters(seu, optK = c(2, 3), nPC = 10, nfeatures = 100)
+  result <- MultiK::getClusters(seu, optK = c(2, 3), nPC = 10, nfeatures = 100)
   
   expect_type(result, "list")
   expect_named(result, c("clusters", "resolution"))
@@ -50,6 +52,7 @@ test_that("getClusters returns correct structure", {
 test_that("CalcSigClust returns symmetric p-value matrix", {
   skip_if_not_installed("Seurat")
   skip_if_not_installed("sigclust")
+  skip_if_not_installed("MultiK")
   skip_on_cran()
   
   set.seed(42)
@@ -62,7 +65,7 @@ test_that("CalcSigClust returns symmetric p-value matrix", {
   # Create fake clusters
   clusters <- rep(c(0, 1, 2), each = 20)
   
-  pval <- CalcSigClust(seu, clusters, nsim = 10, nfeatures = 100, cores = 1)
+  pval <- MultiK::CalcSigClust(seu, clusters, nsim = 10, nfeatures = 100, cores = 1)
   
   expect_true(is.matrix(pval))
   expect_equal(nrow(pval), 3)
@@ -84,6 +87,7 @@ test_that("CalcSigClust returns symmetric p-value matrix", {
 test_that("DiagMultiKPlot handles valid input", {
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("cowplot")
+  skip_if_not_installed("MultiK")
   
   # Create mock data
   ks <- c(rep(2, 50), rep(3, 80), rep(4, 30))
@@ -97,15 +101,37 @@ test_that("DiagMultiKPlot handles valid input", {
   
   # Should not error
   expect_no_error({
-    suppressMessages(DiagMultiKPlot(ks, consensus))
+    suppressMessages(MultiK::DiagMultiKPlot(ks, consensus))
   })
 })
 
 test_that("DiagMultiKPlot errors on invalid input", {
+  skip_if_not_installed("MultiK")
+  
   # No K appears more than once
   ks <- c(1, 2, 3, 4, 5)
   consensus <- list()
   
-  expect_error(DiagMultiKPlot(ks, consensus), 
+  expect_error(MultiK::DiagMultiKPlot(ks, consensus), 
                "No K values appear more than once")
+})
+
+test_that("Input validation works for MultiK", {
+  skip_if_not_installed("MultiK")
+  
+  # Not a Seurat object
+  expect_error(MultiK::MultiK(matrix(1:10, 2, 5)), 
+               "must be a Seurat object")
+})
+
+test_that("Input validation works for getClusters", {
+  skip_if_not_installed("MultiK")
+  
+  # Not a Seurat object
+  expect_error(MultiK::getClusters(matrix(1:10, 2, 5), optK = 2), 
+               "must be a Seurat object")
+  
+  # Empty optK
+  expect_error(MultiK::getClusters(NULL, optK = c()), 
+               "must be a Seurat object")
 })

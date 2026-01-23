@@ -12,7 +12,7 @@ DiagMultiKPlot(ks, consensus)
 \item{consensus}{List of consensus matrices from MultiK output}
 }
 \value{
-Combined diagnostic plot (3 panels)
+Combined ggplot object with 3 panels. Also prints optimal K to console.
 }
 \description{
 Generates three diagnostic plots from MultiK results:

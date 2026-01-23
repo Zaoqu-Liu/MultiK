@@ -19,7 +19,8 @@ MultiK(
 \arguments{
 \item{seu}{A Seurat object}
 
-\item{resolution}{Numeric vector of resolution parameters for Seurat clustering. Default is seq(0.05, 2, 0.05)}
+\item{resolution}{Numeric vector of resolution parameters for Seurat clustering.
+Default is seq(0.05, 2, 0.05)}
 
 \item{nPC}{Number of principal components. Default is 30}
 

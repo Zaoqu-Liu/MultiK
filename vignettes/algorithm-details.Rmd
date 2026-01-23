@@ -1,0 +1,229 @@
+---
+title: "Algorithm Details and Mathematical Framework"
+author: "Zaoqu Liu"
+date: "`r Sys.Date()`"
+output: 
+  rmarkdown::html_vignette:
+    toc: true
+    toc_depth: 3
+    fig_caption: true
+vignette: >
+  %\VignetteIndexEntry{Algorithm Details and Mathematical Framework}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 8,
+  fig.height = 6,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+## Mathematical Framework
+
+This vignette provides a detailed description of the mathematical foundations underlying the MultiK algorithm.
+
+## 1. Consensus Clustering
+
+### 1.1 Subsampling Strategy
+
+Given a dataset with $N$ cells, MultiK performs $R$ subsampling iterations. In each iteration $r$:
+
+1. Randomly sample $\lfloor p \cdot N \rfloor$ cells without replacement (default $p = 0.8$)
+2. Apply the standard Seurat clustering pipeline across $M$ resolution parameters
+
+### 1.2 Consensus Matrix Construction
+
+For each cluster number $K$, we construct a **consensus matrix** $\mathbf{C}^{(K)} \in [0,1]^{N \times N}$:
+
+$$C_{ij}^{(K)} = \frac{\sum_{r=1}^{R_K} \mathbf{1}[\text{cell } i \text{ and } j \text{ co-cluster in run } r]}{\sum_{r=1}^{R_K} \mathbf{1}[\text{cell } i \text{ and } j \text{ co-sampled in run } r]}$$
+
+where $R_K$ is the number of runs that yielded exactly $K$ clusters.
+
+**Properties of the consensus matrix:**
+
+- $C_{ii} = 1$ (a cell always co-clusters with itself)
+- $C_{ij} = C_{ji}$ (symmetric)
+- $C_{ij} \in [0, 1]$
+- $C_{ij} = 1$ implies cells $i$ and $j$ always cluster together
+- $C_{ij} = 0$ implies cells never cluster together
+
+## 2. Proportion of Ambiguous Clustering (PAC)
+
+### 2.1 Definition
+
+The PAC metric quantifies clustering ambiguity by measuring the proportion of cell pairs with intermediate consensus values:
+
+$$\text{PAC}(K) = \frac{|\{(i,j): x_1 < C_{ij}^{(K)} < x_2, i < j\}|}{|\{(i,j): i < j\}|}$$
+
+where $x_1 = 0.1$ and $x_2 = 0.9$ are default thresholds.
+
+### 2.2 Interpretation
+
+| PAC Value | Interpretation |
+|-----------|----------------|
+| PAC ≈ 0 | Clear cluster structure, cells consistently assigned |
+| PAC ≈ 1 | Ambiguous clustering, unstable cell assignments |
+
+### 2.3 Relative PAC (rPAC)
+
+To enable comparison across different K values:
+
+$$\text{rPAC}(K) = \frac{\text{PAC}(K)}{\max_k \text{PAC}(k)}$$
+
+Lower rPAC indicates more stable clustering.
+
+## 3. Optimal K Selection
+
+### 3.1 Multi-Objective Optimization
+
+Optimal K should satisfy two criteria:
+
+1. **High frequency**: K appears consistently across resolution parameters
+2. **Low rPAC**: Clustering is stable (low ambiguity)
+
+### 3.2 Pareto Frontier
+
+We identify optimal K values using **Pareto optimality**. A point $(x_i, y_i)$ is Pareto-optimal if no other point $(x_j, y_j)$ satisfies:
+
+$$x_j \geq x_i \text{ and } y_j \geq y_i \text{ with at least one strict inequality}$$
+
+where:
+- $x = 1 - \text{rPAC}$ (stability)
+- $y = \text{frequency}$
+
+```{r pareto-concept, echo=FALSE, fig.cap="Conceptual illustration of Pareto frontier for K selection"}
+# Conceptual visualization
+library(ggplot2)
+
+set.seed(42)
+df <- data.frame(
+  K = factor(2:8),
+  stability = c(0.95, 0.85, 0.70, 0.80, 0.60, 0.50, 0.40),
+  frequency = c(20, 100, 150, 80, 120, 90, 60)
+)
+
+# Find Pareto optimal
+pareto <- c()
+for (i in 1:nrow(df)) {
+  dominated <- FALSE
+  for (j in 1:nrow(df)) {
+    if (i != j) {
+      if (df$stability[j] >= df$stability[i] && df$frequency[j] >= df$frequency[i] &&
+          (df$stability[j] > df$stability[i] || df$frequency[j] > df$frequency[i])) {
+        dominated <- TRUE
+        break
+      }
+    }
+  }
+  if (!dominated) pareto <- c(pareto, i)
+}
+
+ggplot(df, aes(x = stability, y = frequency, label = K)) +
+  geom_point(size = 3, color = ifelse(1:7 %in% pareto, "red", "black")) +
+  geom_text(vjust = -1, size = 4) +
+  geom_path(data = df[order(df$stability), ], linetype = 2, alpha = 0.5) +
+  labs(x = "Stability (1 - rPAC)", y = "Frequency",
+       title = "Pareto Frontier for Optimal K Selection",
+       subtitle = "Red points indicate Pareto-optimal K values") +
+  theme_bw(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+## 4. SigClust Statistical Testing
+
+### 4.1 Hypothesis Framework
+
+For each pair of clusters $C_a$ and $C_b$, SigClust tests:
+
+- $H_0$: Data come from a single Gaussian distribution
+- $H_1$: Data come from two distinct distributions
+
+### 4.2 Cluster Index
+
+The test statistic is the **cluster index (CI)**:
+
+$$\text{CI} = \frac{2 \cdot n_a \cdot n_b}{(n_a + n_b)^2} \cdot \frac{\|\bar{x}_a - \bar{x}_b\|^2}{\text{tr}(\hat{\Sigma})}$$
+
+where:
+- $n_a, n_b$ are cluster sizes
+- $\bar{x}_a, \bar{x}_b$ are cluster centroids
+- $\hat{\Sigma}$ is the pooled covariance estimate
+
+### 4.3 P-value Computation
+
+The p-value is computed via simulation under the null hypothesis:
+
+1. Fit a Gaussian to the combined data
+2. Generate $B$ simulated datasets from this Gaussian
+3. Compute CI for each simulated dataset
+4. p-value = proportion of simulated CI values ≥ observed CI
+
+### 4.4 Interpretation
+
+| P-value | Interpretation |
+|---------|----------------|
+| $p < 0.05$ | Significant separation (distinct clusters) |
+| $p \geq 0.05$ | Non-significant (potential subclasses) |
+
+## 5. Hierarchical Relationship Visualization
+
+### 5.1 Cluster Centroid Dendrogram
+
+Clusters are organized hierarchically using:
+
+1. Compute cluster centroids: $\bar{x}_k = \frac{1}{n_k} \sum_{i \in C_k} x_i$
+2. Distance metric: $d(C_a, C_b) = 1 - \text{cor}(\bar{x}_a, \bar{x}_b)$
+3. Hierarchical clustering with average linkage
+
+### 5.2 Node Annotation
+
+Dendrogram nodes are annotated based on SigClust results:
+
+- **Filled circle (●)**: All pairwise comparisons significant ($p < 0.05$)
+- **Open circle (○)**: At least one non-significant comparison
+
+## 6. Computational Complexity
+
+| Component | Complexity |
+|-----------|------------|
+| Single clustering run | $O(N \log N)$ |
+| All subsampling iterations | $O(R \cdot M \cdot N \log N)$ |
+| Consensus matrix | $O(R_K \cdot N^2)$ |
+| PAC calculation | $O(N^2)$ |
+| SigClust (per pair) | $O(B \cdot n_k^2)$ |
+
+where $N$ = cells, $R$ = reps, $M$ = resolutions, $B$ = simulations.
+
+## 7. Parameter Recommendations
+
+| Parameter | Recommended | Rationale |
+|-----------|-------------|-----------|
+| `reps` | 100-200 | Sufficient for stable consensus |
+| `pSample` | 0.8 | Balance between variation and representation |
+| `resolution` | 0.05-2.0 | Covers typical cluster range |
+| `nsim` | 100-500 | Accurate p-value estimation |
+
+## References
+
+1. **Consensus Clustering**: Monti S, et al. (2003) Consensus Clustering. *Machine Learning* 52:91-118.
+
+2. **PAC Metric**: Șenbabaoğlu Y, et al. (2014) Critical limitations of consensus clustering. *Scientific Reports* 4:6207.
+
+3. **SigClust**: Liu Y, et al. (2008) Statistical significance of clustering. *JASA* 103:1281-1293.
+
+## Author
+
+**Zaoqu Liu, PhD**
+
+- Email: liuzaoqu@163.com
+- ORCID: [0000-0002-0452-742X](https://orcid.org/0000-0002-0452-742X)
+
+---
+
+*This vignette is part of the MultiK package. For questions or issues, please visit [GitHub](https://github.com/Zaoqu-Liu/MultiK).*

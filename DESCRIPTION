@@ -16,8 +16,9 @@ License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
 LazyDataCompression: xz
-RoxygenNote: 7.3.0
-URL: https://github.com/Zaoqu-Liu/MultiK
+RoxygenNote: 7.3.3
+URL: https://github.com/Zaoqu-Liu/MultiK,
+    https://zaoqu-liu.github.io/MultiK
 BugReports: https://github.com/Zaoqu-Liu/MultiK/issues
 Depends: 
     R (>= 4.0.0)
@@ -31,10 +32,12 @@ Imports:
     scales,
     stats,
     utils,
-    Matrix,
     methods,
     future,
     future.apply,
     parallel
 Suggests:
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr

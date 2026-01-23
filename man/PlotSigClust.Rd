@@ -16,13 +16,14 @@ PlotSigClust(seu, clusters, pval, nfeatures = 2000)
 \item{nfeatures}{Number of variable features. Default is 2000}
 }
 \value{
-Invisibly returns NULL; displays the plot
+Invisibly returns NULL; displays the combined plot
 }
 \description{
 Generates a combined visualization showing:
 (1) Hierarchical clustering dendrogram of cluster centroids
 (2) Heatmap of pairwise SigClust p-values
-
+}
+\details{
 Node shapes indicate statistical significance:
 - Filled circles: significant separation (p < 0.05)
 - Open circles: non-significant separation (p >= 0.05)
