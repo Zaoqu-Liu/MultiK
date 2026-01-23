@@ -16,10 +16,12 @@ vignette: >
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
-  fig.width = 8,
+  fig.width = 10,
   fig.height = 6,
   warning = FALSE,
-  message = FALSE
+  message = FALSE,
+  fig.align = "center",
+  dpi = 100
 )
 ```
 
@@ -27,15 +29,18 @@ knitr::opts_chunk$set(
 
 MultiK provides rich visualizations to aid in the interpretation of clustering results. This vignette demonstrates the various plots and how to interpret them.
 
+```{r load-libs}
+library(ggplot2)
+library(cowplot)
+```
+
 ## 1. Diagnostic Plots (DiagMultiKPlot)
 
 The `DiagMultiKPlot()` function generates a three-panel figure for optimal K selection.
 
 ### 1.1 K Frequency Distribution
 
-```{r freq-concept, echo=FALSE, fig.cap="K frequency distribution across resolution parameters"}
-library(ggplot2)
-
+```{r freq-concept, fig.width=8, fig.height=5, fig.cap="K frequency distribution across resolution parameters."}
 set.seed(42)
 df <- data.frame(
   K = factor(rep(2:7, times = c(15, 80, 150, 90, 50, 15)))
@@ -43,23 +48,27 @@ df <- data.frame(
 
 ggplot(df, aes(x = K)) +
   geom_bar(fill = "#4A90D9", color = "black", width = 0.7) +
+  geom_hline(yintercept = 100, linetype = "dashed", color = "red", linewidth = 1) +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5, size = 4) +
   labs(x = "Number of Clusters (K)", 
        y = "Frequency",
        title = "Distribution of K Values",
-       subtitle = "Higher frequency indicates more consistent K across resolutions") +
-  theme_bw(base_size = 12) +
+       subtitle = "Higher frequency indicates more consistent K across resolutions\nRed line = 100 threshold") +
+  theme_bw(base_size = 14) +
   theme(plot.title = element_text(face = "bold"),
         panel.grid.minor = element_blank())
 ```
 
 **Interpretation:**
+
 - X-axis: Different K values encountered
 - Y-axis: Number of times each K was observed
 - **Ideal pattern**: Clear peak at a single K
+- Red dashed line at 100 indicates a reasonable frequency threshold
 
 ### 1.2 Relative PAC (rPAC)
 
-```{r rpac-concept, echo=FALSE, fig.cap="Relative PAC scores for each K"}
+```{r rpac-concept, fig.width=8, fig.height=5, fig.cap="Relative PAC scores for each K."}
 df_pac <- data.frame(
   K = factor(2:7),
   rPAC = c(0.15, 0.08, 0.25, 0.40, 0.65, 1.0)
@@ -67,46 +76,76 @@ df_pac <- data.frame(
 
 ggplot(df_pac, aes(x = K, y = rPAC)) +
   geom_col(fill = "#E74C3C", color = "black", width = 0.7) +
+  geom_point(size = 3) +
+  geom_line(aes(group = 1), linewidth = 1) +
+  geom_text(aes(label = sprintf("%.2f", rPAC)), vjust = -0.5, size = 4) +
   labs(x = "Number of Clusters (K)",
        y = "Relative PAC (rPAC)",
        title = "Clustering Stability Assessment",
        subtitle = "Lower rPAC indicates more stable clustering") +
-  theme_bw(base_size = 12) +
+  ylim(0, 1.1) +
+  theme_bw(base_size = 14) +
   theme(plot.title = element_text(face = "bold"),
         panel.grid.minor = element_blank())
 ```
 
 **Interpretation:**
+
 - Low rPAC (close to 0): Stable clustering
 - High rPAC (close to 1): Unstable clustering
 - **Optimal K**: Combines low rPAC with high frequency
 
 ### 1.3 Frequency vs. Stability Trade-off
 
-```{r tradeoff, echo=FALSE, fig.cap="Multi-objective visualization"}
+```{r tradeoff, fig.width=9, fig.height=6, fig.cap="Multi-objective visualization for K selection."}
 df_trade <- data.frame(
   K = factor(2:7),
-  x = c(0.85, 0.92, 0.75, 0.60, 0.35, 0.0),
-  y = c(15, 80, 150, 90, 50, 15)
+  stability = c(0.85, 0.92, 0.75, 0.60, 0.35, 0.0),
+  frequency = c(15, 80, 150, 90, 50, 15)
 )
-df_trade$optimal <- df_trade$K == "3"
 
-ggplot(df_trade, aes(x = x, y = y)) +
-  geom_point(aes(color = optimal), size = 4) +
-  geom_text(aes(label = paste0("K=", K)), vjust = -1.2, size = 3.5) +
-  scale_color_manual(values = c("FALSE" = "gray50", "TRUE" = "red"), guide = "none") +
+# Find Pareto optimal
+pareto_idx <- c()
+for (i in 1:nrow(df_trade)) {
+  dominated <- FALSE
+  for (j in 1:nrow(df_trade)) {
+    if (i != j) {
+      if (df_trade$stability[j] >= df_trade$stability[i] && 
+          df_trade$frequency[j] >= df_trade$frequency[i] &&
+          (df_trade$stability[j] > df_trade$stability[i] || 
+           df_trade$frequency[j] > df_trade$frequency[i])) {
+        dominated <- TRUE
+        break
+      }
+    }
+  }
+  if (!dominated) pareto_idx <- c(pareto_idx, i)
+}
+df_trade$optimal <- 1:6 %in% pareto_idx
+
+ggplot(df_trade, aes(x = stability, y = frequency)) +
+  geom_point(aes(color = optimal), size = 6) +
+  geom_path(data = df_trade[order(df_trade$stability), ], 
+            linetype = 2, alpha = 0.5, linewidth = 0.8) +
+  geom_text(aes(label = paste0("K=", K)), vjust = -1.2, size = 4.5, fontface = "bold") +
+  geom_hline(yintercept = 100, linetype = "dashed", color = "gray50") +
+  scale_color_manual(values = c("FALSE" = "gray50", "TRUE" = "#E74C3C"),
+                     labels = c("FALSE" = "Dominated", "TRUE" = "Pareto Optimal"),
+                     name = "") +
   labs(x = "Stability (1 - rPAC)",
        y = "Frequency",
-       title = "K Selection: Frequency vs. Stability",
-       subtitle = "Optimal K (red) balances both metrics") +
-  theme_bw(base_size = 12) +
-  theme(plot.title = element_text(face = "bold"))
+       title = "K Selection: Frequency vs. Stability Trade-off",
+       subtitle = "Red points = Pareto-optimal (recommended K values)") +
+  theme_bw(base_size = 14) +
+  theme(plot.title = element_text(face = "bold"),
+        legend.position = "bottom")
 ```
 
 **Interpretation:**
+
 - Top-right corner: Ideal (high frequency, high stability)
-- Pareto-optimal points are highlighted
-- **Red point**: Recommended optimal K
+- Pareto-optimal points are highlighted in red
+- **Recommended K**: Red points represent the best trade-offs
 
 ## 2. SigClust Visualization (PlotSigClust)
 
@@ -114,11 +153,8 @@ The `PlotSigClust()` function displays cluster relationships and statistical sig
 
 ### 2.1 Hierarchical Dendrogram
 
-```{r dendro-concept, echo=FALSE, fig.cap="Cluster dendrogram with significance annotation"}
+```{r dendro-concept, fig.width=8, fig.height=6, fig.cap="Cluster dendrogram with significance annotation."}
 # Create a conceptual dendrogram
-library(ggplot2)
-
-# Simple mock dendrogram
 df_dend <- data.frame(
   x = c(1, 3, 5, 2, 4),
   xend = c(1, 3, 5, 2, 4),
@@ -141,126 +177,178 @@ df_points <- data.frame(
 )
 
 ggplot() +
-  geom_segment(data = df_dend[1:3,], aes(x = x, y = y, xend = xend, yend = yend), linewidth = 1) +
-  geom_segment(data = df_dend[4:5,], aes(x = x, y = y, xend = xend, yend = yend), linewidth = 1) +
-  geom_segment(data = df_h, aes(x = x, y = y, xend = xend, yend = yend), linewidth = 1) +
+  # Vertical segments to leaves
+  geom_segment(data = df_dend[1:3,], aes(x = x, y = y, xend = xend, yend = yend), 
+               linewidth = 1.5, color = "#2C3E50") +
+  # Vertical segments to internal nodes
+  geom_segment(data = df_dend[4:5,], aes(x = x, y = y, xend = xend, yend = yend), 
+               linewidth = 1.5, color = "#2C3E50") +
+  # Horizontal connectors
+  geom_segment(data = df_h, aes(x = x, y = y, xend = xend, yend = yend), 
+               linewidth = 1.5, color = "#2C3E50") +
+  # Node points with significance
   geom_point(data = df_points, aes(x = x, y = y, fill = sig), 
-             shape = 21, size = 5, color = "black") +
-  geom_text(data = df_dend[1:3,], aes(x = x, y = -0.03, label = label), size = 4) +
-  scale_fill_manual(values = c("TRUE" = "black", "FALSE" = "white"),
-                    labels = c("TRUE" = "Significant", "FALSE" = "Not significant"),
-                    name = "SigClust") +
+             shape = 21, size = 8, color = "black", stroke = 2) +
+  # Leaf labels
+
+  geom_text(data = df_dend[1:3,], aes(x = x, y = -0.05, label = label), 
+            size = 6, fontface = "bold") +
+  # Legend annotations
+  annotate("point", x = 5.5, y = 0.45, shape = 21, size = 6, 
+           fill = "black", color = "black") +
+  annotate("text", x = 5.8, y = 0.45, label = "Significant (p < 0.05)", 
+           hjust = 0, size = 4) +
+  annotate("point", x = 5.5, y = 0.35, shape = 21, size = 6, 
+           fill = "white", color = "black") +
+  annotate("text", x = 5.8, y = 0.35, label = "Not significant", 
+           hjust = 0, size = 4) +
+  scale_fill_manual(values = c("TRUE" = "black", "FALSE" = "white"), guide = "none") +
   scale_y_continuous(limits = c(-0.1, 0.6)) +
+  scale_x_continuous(limits = c(0, 8)) +
   labs(title = "Cluster Dendrogram with SigClust Annotation",
-       subtitle = "Filled nodes indicate significant separation") +
-  theme_void(base_size = 12) +
+       subtitle = "Node shape indicates statistical significance of cluster separation") +
+  theme_void(base_size = 14) +
   theme(plot.title = element_text(face = "bold", hjust = 0.5),
-        plot.subtitle = element_text(hjust = 0.5),
-        legend.position = "bottom")
+        plot.subtitle = element_text(hjust = 0.5))
 ```
 
 **Interpretation:**
-- **Leaf nodes**: Individual clusters
-- **Internal nodes**: Cluster merges
-- **Filled circles (●)**: All pairwise tests significant (p < 0.05)
-- **Open circles (○)**: At least one non-significant comparison
+
+- **Leaf nodes**: Individual clusters (C1, C2, C3)
+- **Internal nodes**: Cluster merges in hierarchy
+- **Filled circles (●)**: All pairwise tests significant (p < 0.05) - true distinct clusters
+- **Open circles (○)**: At least one non-significant comparison - potential subclasses
 
 ### 2.2 P-value Heatmap
 
-```{r heatmap-concept, echo=FALSE, fig.cap="Pairwise SigClust p-value heatmap"}
-library(ggplot2)
+```{r heatmap-concept, fig.width=8, fig.height=7, fig.cap="Pairwise SigClust p-value heatmap."}
+mat <- matrix(c(NA, 0.001, 0.02, 0.035,
+                0.001, NA, 0.08, 0.003,
+                0.02, 0.08, NA, 0.012,
+                0.035, 0.003, 0.012, NA), 4, 4, byrow = TRUE)
+rownames(mat) <- colnames(mat) <- paste0("Cluster", 1:4)
 
-mat <- matrix(c(NA, 0.001, 0.02, 
-                0.001, NA, 0.08,
-                0.02, 0.08, NA), 3, 3, byrow = TRUE)
-
-df_heat <- expand.grid(Cluster1 = factor(1:3), Cluster2 = factor(1:3))
+df_heat <- expand.grid(Cluster1 = factor(rownames(mat), levels = rownames(mat)), 
+                       Cluster2 = factor(colnames(mat), levels = colnames(mat)))
 df_heat$pvalue <- as.vector(mat)
-df_heat <- df_heat[!is.na(df_heat$pvalue), ]
 
 ggplot(df_heat, aes(x = Cluster1, y = Cluster2, fill = pvalue)) +
-  geom_tile(color = "white", linewidth = 1) +
-  geom_text(aes(label = sprintf("%.3f", pvalue)), size = 5) +
-  scale_fill_gradient2(low = "#2ECC71", mid = "#F1C40F", high = "#E74C3C",
+  geom_tile(color = "white", linewidth = 1.5) +
+  geom_text(aes(label = ifelse(is.na(pvalue), "-", sprintf("%.3f", pvalue))), 
+            size = 5, fontface = "bold") +
+  scale_fill_gradient2(low = "#27AE60", mid = "#F1C40F", high = "#E74C3C",
                        midpoint = 0.05, limits = c(0, 0.1),
+                       na.value = "grey85",
                        name = "P-value") +
-  labs(x = "Cluster", y = "Cluster",
+  labs(x = "", y = "",
        title = "Pairwise SigClust P-values",
-       subtitle = "Green = significant separation, Red = similar") +
+       subtitle = "Green = significant separation (p < 0.05), Red = similar clusters") +
   coord_fixed() +
-  theme_minimal(base_size = 12) +
+  theme_minimal(base_size = 14) +
   theme(plot.title = element_text(face = "bold"),
-        panel.grid = element_blank())
+        panel.grid = element_blank(),
+        axis.text = element_text(size = 12, face = "bold"))
 ```
 
 **Interpretation:**
+
 - **Green cells** (p < 0.05): Significantly different clusters
 - **Yellow cells** (p ≈ 0.05): Borderline significance
 - **Red cells** (p > 0.05): Similar clusters (consider merging)
+- **Diagonal**: NA (self-comparison)
 
-## 3. Consensus Matrix
+## 3. Consensus Matrix Visualization
 
 ### 3.1 Understanding the Consensus Matrix
 
-```{r consensus-concept, echo=FALSE, fig.cap="Consensus matrix visualization"}
+```{r consensus-concept, fig.width=10, fig.height=4, fig.cap="Consensus matrices: (A) Well-separated clusters, (B) Ambiguous clustering."}
 set.seed(42)
+
+# Good clustering
 n <- 30
-# Create block-diagonal structure
-blocks <- c(rep(1, 10), rep(2, 10), rep(3, 10))
-mat <- matrix(0, n, n)
+blocks_good <- c(rep(1, 10), rep(2, 10), rep(3, 10))
+mat_good <- matrix(0, n, n)
 for (i in 1:n) {
   for (j in 1:n) {
-    if (blocks[i] == blocks[j]) {
-      mat[i, j] <- runif(1, 0.85, 1.0)
+    if (blocks_good[i] == blocks_good[j]) {
+      mat_good[i, j] <- runif(1, 0.9, 1.0)
     } else {
-      mat[i, j] <- runif(1, 0, 0.15)
+      mat_good[i, j] <- runif(1, 0, 0.1)
     }
   }
 }
-diag(mat) <- 1
-mat[lower.tri(mat)] <- t(mat)[lower.tri(mat)]
+diag(mat_good) <- 1
 
-df_cons <- expand.grid(Cell1 = 1:n, Cell2 = 1:n)
-df_cons$value <- as.vector(mat)
+# Ambiguous clustering
+mat_bad <- matrix(runif(n*n, 0.3, 0.7), n, n)
+mat_bad <- (mat_bad + t(mat_bad)) / 2
+diag(mat_bad) <- 1
 
-ggplot(df_cons, aes(x = Cell1, y = Cell2, fill = value)) +
+# Create data frames
+df_good <- expand.grid(Cell1 = 1:n, Cell2 = 1:n)
+df_good$value <- as.vector(mat_good)
+df_good$type <- "A) Clear Clusters (Low PAC)"
+
+df_bad <- expand.grid(Cell1 = 1:n, Cell2 = 1:n)
+df_bad$value <- as.vector(mat_bad)
+df_bad$type <- "B) Ambiguous Clustering (High PAC)"
+
+df_all <- rbind(df_good, df_bad)
+
+ggplot(df_all, aes(x = Cell1, y = Cell2, fill = value)) +
   geom_tile() +
   scale_fill_gradient2(low = "#3498DB", mid = "white", high = "#E74C3C",
                        midpoint = 0.5, limits = c(0, 1),
                        name = "Co-clustering\nProbability") +
-  labs(x = "Cell Index", y = "Cell Index",
-       title = "Consensus Matrix Heatmap",
-       subtitle = "Clear block structure indicates stable clusters") +
+  facet_wrap(~type, ncol = 2) +
+  labs(x = "Cell Index", y = "Cell Index") +
   coord_fixed() +
   theme_minimal(base_size = 12) +
-  theme(plot.title = element_text(face = "bold"),
+  theme(strip.text = element_text(face = "bold", size = 12),
         panel.grid = element_blank())
 ```
 
 **Interpretation:**
+
+- **Panel A**: Clear block-diagonal structure = well-separated clusters (low PAC)
+- **Panel B**: Diffuse pattern = ambiguous clustering (high PAC)
 - **Red blocks**: Cells consistently cluster together
 - **Blue regions**: Cells never cluster together
-- **Clear block-diagonal**: Well-separated clusters
-- **Diffuse pattern**: Ambiguous clustering
 
-## 4. Publication-Ready Figures
+## 4. Color Schemes
 
-### 4.1 Customizing Plots
+MultiK uses a consistent, colorblind-friendly palette:
 
-All MultiK plots are built with ggplot2 and can be customized:
+```{r colors, fig.height=2.5, fig.width=10}
+colors <- c("#4A90D9", "#E74C3C", "#27AE60", "#F1C40F", "#9B59B6", "#1ABC9C")
+names_col <- c("Primary\n(Blue)", "Alert\n(Red)", "Success\n(Green)", 
+               "Warning\n(Yellow)", "Accent\n(Purple)", "Teal")
 
-```{r custom, eval=FALSE}
-# Get the diagnostic plot
-p <- DiagMultiKPlot(result$k, result$consensus)
+df_colors <- data.frame(
+  x = 1:6,
+  color = colors,
+  name = names_col
+)
 
-# Customize (example)
-library(ggplot2)
-p + theme(text = element_text(family = "Arial"))
+ggplot(df_colors, aes(x = x, y = 1, fill = color)) +
+  geom_tile(width = 0.9, height = 0.6, color = "black", linewidth = 1) +
+  geom_text(aes(label = name), y = 0.3, size = 3.5, lineheight = 0.9) +
+  geom_text(aes(label = color), y = 1.5, size = 3, family = "mono") +
+  scale_fill_identity() +
+  theme_void() +
+  coord_cartesian(ylim = c(-0.2, 2)) +
+  labs(title = "MultiK Color Palette") +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5, size = 14))
 ```
 
-### 4.2 Saving Figures
+## 5. Publication-Ready Figures
+
+### 5.1 Saving Figures
 
 ```{r save, eval=FALSE}
+# Generate plot
+p <- DiagMultiKPlot(result$k, result$consensus)
+
 # High-resolution PNG for presentations
 ggsave("multik_diagnostic.png", p, width = 12, height = 4, dpi = 300)
 
@@ -272,30 +360,14 @@ ggsave("multik_diagnostic.tiff", p, width = 12, height = 4, dpi = 600,
        compression = "lzw")
 ```
 
-## 5. Color Schemes
+### 5.2 Recommended Dimensions
 
-MultiK uses a consistent color palette:
-
-```{r colors, echo=FALSE, fig.height=2}
-colors <- c("#4A90D9", "#E74C3C", "#2ECC71", "#F1C40F", "#9B59B6")
-names <- c("Primary", "Alert", "Success", "Warning", "Accent")
-
-df_colors <- data.frame(
-  x = 1:5,
-  color = colors,
-  name = names
-)
-
-ggplot(df_colors, aes(x = x, y = 1, fill = color)) +
-  geom_tile(width = 0.9, height = 0.5) +
-  geom_text(aes(label = name), vjust = 2.5, size = 4) +
-  geom_text(aes(label = color), vjust = -2, size = 3, family = "mono") +
-  scale_fill_identity() +
-  theme_void() +
-  coord_cartesian(ylim = c(0, 2)) +
-  labs(title = "MultiK Color Palette") +
-  theme(plot.title = element_text(face = "bold", hjust = 0.5, size = 14))
-```
+| Plot Type | Width | Height | DPI |
+|-----------|-------|--------|-----|
+| DiagMultiKPlot | 12 | 4 | 300 |
+| PlotSigClust | 10 | 5 | 300 |
+| UMAP with clusters | 8 | 6 | 300 |
+| Consensus heatmap | 8 | 8 | 300 |
 
 ## Author
 

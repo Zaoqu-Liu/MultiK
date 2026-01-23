@@ -21,3 +21,4 @@ Thumbs.db
 
 # Test outputs
 test_*.pdf
+*_cache/
