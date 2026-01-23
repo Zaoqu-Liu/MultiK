@@ -6,6 +6,8 @@
 [![GitHub stars](https://img.shields.io/github/stars/Zaoqu-Liu/MultiK?style=social)](https://github.com/Zaoqu-Liu/MultiK)
 <!-- badges: end -->
 
+> 📖 **Documentation**: <https://zaoqu-liu.github.io/MultiK/>
+
 ## Overview
 
 **MultiK** is an R package for objective determination of optimal cluster numbers in single-cell RNA sequencing (scRNA-seq) data. It addresses one of the most challenging questions in unsupervised clustering analysis: *"How many distinct cell populations exist in my dataset?"*
