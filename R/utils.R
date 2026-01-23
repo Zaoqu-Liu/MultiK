@@ -311,20 +311,18 @@
 #' @return Dense expression matrix
 #' @keywords internal
 .get_expression <- function(seu, features = NULL, layer = "data") {
-  # SeuratObject 5.0.0+ requires 'layer' parameter (slot is defunct)
-  # Use tryCatch for maximum compatibility across versions
-  mat <- tryCatch({
-    # Modern approach: use layer parameter (SeuratObject >= 5.0.0)
-    Seurat::GetAssayData(seu, assay = "RNA", layer = layer)
-  }, error = function(e) {
-    # Fallback for older SeuratObject versions that still use slot
-    tryCatch({
-      Seurat::GetAssayData(seu, assay = "RNA", slot = layer)
-    }, error = function(e2) {
-      # Last resort: direct access
-      seu[["RNA"]]@data
-    })
-  })
+  # Check SeuratObject version to determine parameter name
+  # v4: uses 'slot' parameter
+  # v5 (>= 5.0.0): 'slot' is defunct, must use 'layer'
+  seurat_obj_version <- utils::packageVersion("SeuratObject")
+
+  if (seurat_obj_version >= "5.0.0") {
+    # SeuratObject 5.0.0+: slot is defunct, use layer
+    mat <- Seurat::GetAssayData(seu, assay = "RNA", layer = layer)
+  } else {
+    # SeuratObject < 5.0.0 (Seurat v4): use slot
+    mat <- Seurat::GetAssayData(seu, assay = "RNA", slot = layer)
+  }
 
   if (!is.null(features)) {
     features <- intersect(features, rownames(mat))
