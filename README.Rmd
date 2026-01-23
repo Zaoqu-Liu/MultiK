@@ -1,0 +1,52 @@
+---
+title: "MultiK"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, eval = FALSE)
+```
+
+# MultiK
+
+Objective selection of optimal cluster numbers in single-cell RNA-seq data through subsampling-based consensus clustering.
+
+## Installation
+
+```{r}
+install.packages("Seurat")
+install.packages("sigclust")
+install.packages("devtools")
+devtools::install_github("Zaoqu-Liu/MultiK")
+```
+
+## Usage
+
+```{r}
+library(MultiK)
+data(p3cl)
+seu <- p3cl
+
+# Run MultiK
+result <- MultiK(seu, reps = 100, cores = 4)
+
+# Visualize
+DiagMultiKPlot(result$k, result$consensus)
+
+# Get clusters
+clusters <- getClusters(seu, optK = 3)
+
+# Validate
+pval <- CalcSigClust(seu, clusters$clusters[, 1])
+PlotSigClust(seu, clusters$clusters[, 1], pval)
+```
+
+## License
+
+MIT License
+
+## Authors
+
+**Maintainer**: Zaoqu Liu (<liuzaoqu@163.com>, ORCID: 0000-0002-0452-742X)
+
+**Original Author**: Siyao Liu (<siyao@email.unc.edu>)
