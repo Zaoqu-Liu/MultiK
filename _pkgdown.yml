@@ -66,6 +66,11 @@ reference:
   contents:
   - p3cl
 
+- title: Internal
+  desc: Internal helper functions (not for direct use)
+  contents:
+  - starts_with(".")
+
 articles:
 - title: Getting Started
   navbar: ~
